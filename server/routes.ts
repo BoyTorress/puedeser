@@ -4,9 +4,10 @@ import { storage } from "./storage";
 import { insertUserSchema, insertUserConfigurationSchema, insertShiftSchema } from "@shared/schema";
 import bcrypt from "bcryptjs";
 import session from "express-session";
-import memorystore from "memorystore";
+import connectSqlite3 from "connect-sqlite3";
+import path from "path";
 
-const MemoryStore = memorystore(session);
+const SQLiteStore = connectSqlite3(session);
 
 declare module 'express-session' {
   interface SessionData {
@@ -16,14 +17,23 @@ declare module 'express-session' {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Session middleware
+  // Use SQLite for session storage to support multiple instances in production (Fly.io)
+  // In production, sessions are stored in the persistent volume at /data
+  const sessionDbDir = process.env.NODE_ENV === "production" 
+    ? "/data" 
+    : path.join(process.cwd(), "data");
+  
+  const sessionDbName = "sessions.db";
+
   app.use(
     session({
       secret: process.env.SESSION_SECRET || "uber-finanzas-secret-key",
       resave: false,
       saveUninitialized: false,
-      store: new MemoryStore({
-        checkPeriod: 86400000, // prune expired entries every 24h
-      }),
+      store: new SQLiteStore({
+        db: sessionDbName,
+        dir: sessionDbDir,
+      }) as any,
       cookie: {
         maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
         httpOnly: true,

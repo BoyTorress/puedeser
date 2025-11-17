@@ -4,6 +4,11 @@ import { setupVite, serveStatic, log } from "./vite";
 
 const app = express();
 
+// Trust proxy for Fly.io deployment
+// Fly.io uses a proxy that terminates SSL, so we need to trust it
+// This allows Express to correctly detect HTTPS connections
+app.set('trust proxy', true);
+
 declare module 'http' {
   interface IncomingMessage {
     rawBody: unknown
