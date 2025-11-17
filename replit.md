@@ -75,14 +75,20 @@ Estilo de comunicación preferido: Lenguaje simple y cotidiano.
 
 **Estrategia de autenticación**: Autenticación basada en sesiones
 - Contraseñas hasheadas con bcryptjs (10 salt rounds)
-- Sesiones almacenadas en memoria con express-session
+- Sesiones almacenadas en SQLite con connect-sqlite3
 - Sin tokens JWT para reducir complejidad
+
+**Almacenamiento de sesiones**:
+- **Desarrollo**: SQLite local en `./data/sessions.db`
+- **Producción (Fly.io)**: SQLite en volumen persistente `/data/sessions.db`
+- Permite múltiples instancias compartiendo el mismo almacenamiento de sesiones
 
 **Seguridad de sesión**:
 - Cookies HTTP-only previenen ataques XSS
 - Flag Secure habilitado en producción
 - SameSite: lax para protección CSRF
 - Duración de sesión de 7 días
+- Trust proxy habilitado para reconocer HTTPS detrás del proxy de Fly.io
 
 **Autorización**: Acceso a datos con alcance de usuario aplicado en la capa de almacenamiento usando claves foráneas `userId`
 
@@ -136,8 +142,27 @@ Estilo de comunicación preferido: Lenguaje simple y cotidiano.
 
 ## Recent Changes (November 17, 2025)
 
+### Importación y Configuración Inicial
 - Importado repositorio desde GitHub (https://github.com/BoyTorress/UBER)
 - Instalado Node.js 20 y todas las dependencias
 - Configurado Vite para funcionar correctamente en Replit (host: 0.0.0.0, port: 5000, HMR clientPort: 443)
 - Configurado workflow para ejecutar el servidor de desarrollo
 - Verificado que la aplicación funciona correctamente con página de login visible
+
+### Correcciones para Producción (Fly.io)
+**Problema identificado**: Las sesiones no persistían después del login en Fly.io, impidiendo el acceso al dashboard
+
+**Soluciones implementadas**:
+1. **Trust Proxy**: Agregado `app.set('trust proxy', true)` en `server/index.ts`
+   - Fly.io usa un proxy que termina SSL/HTTPS
+   - Sin esta configuración, Express no reconocía las conexiones como seguras
+   - Las cookies con `secure: true` no funcionaban correctamente
+
+2. **Almacenamiento Persistente de Sesiones**: Cambiado de MemoryStore a SQLiteStore
+   - Instalado `connect-sqlite3` y `@types/connect-sqlite3`
+   - Las sesiones ahora se guardan en `./data/sessions.db` (desarrollo) o `/data/sessions.db` (producción)
+   - Permite que múltiples instancias de Fly.io compartan el mismo almacenamiento de sesiones
+   - El volumen persistente `/data` en Fly.io mantiene las sesiones entre reinicios y escalado
+   - Agregado `data/sessions.db` al .gitignore
+
+**Resultado**: El login ahora funciona correctamente en producción y las sesiones persisten entre requests
